@@ -54,6 +54,14 @@ func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error
 		return err
 	}
 	//Email不存在
+	//加密
+	hash, err := bcrypt.GenerateFromPassword([]byte(cmd.Password), bcrypt.DefaultCost)
+	if err != nil {
+		log.Error("密码加密失败")
+		return err
+	}
+	cmd.Password = string(hash)
+
 	err = svc.repo.Create(ctx, &domain.User{
 		Email:    cmd.Email,
 		Password: cmd.Password,
