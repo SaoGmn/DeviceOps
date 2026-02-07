@@ -7,7 +7,6 @@ import (
 	"github.com/SaoGmn/deviceops/internal/service"
 	regexp "github.com/dlclark/regexp2"
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 )
 
 type AuthHandler struct {
@@ -32,7 +31,7 @@ func (h *AuthHandler) RegisterRoutes(server *gin.Engine) {
 	apiVersion := server.Group("/api/v1")
 	auth := apiVersion.Group("/auth")
 	auth.POST("/register", h.Register)
-	auth.POST("/login", h.login)
+	auth.POST("/login", h.Login)
 }
 
 func (h *AuthHandler) Register(ctx *gin.Context) {
@@ -80,11 +79,37 @@ func (h *AuthHandler) Register(ctx *gin.Context) {
 	ctx.String(http.StatusOK, "注册成功")
 }
 
-func (h *AuthHandler) login(ctx *gin.Context) {
+func (h *AuthHandler) Login(ctx *gin.Context) {
+	type LoginReq struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	var req LoginReq
+	err := ctx.ShouldBindJSON(&req)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
+	}
+	loginRes, err := h.svc.Login(ctx, req.Email, req.Password)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidUserOrPassword) {
+			ctx.JSON(http.StatusUnauthorized, gin.H{
+				"error": "invalid email or password",
+			})
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+		return
+	}
 
-}
-
-type TokenClaims struct {
-	jwt.RegisteredClaims
-	Uid int64
+	//写响应
+	ctx.Header("x-jwt-token", loginRes.TokenStr)
+	ctx.JSON(http.StatusOK, gin.H{
+		"message": "login success",
+	})
+	return
 }

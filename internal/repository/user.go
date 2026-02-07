@@ -56,18 +56,18 @@ func (repo *UserRepository) Create(ctx context.Context, u *domain.User) error {
 	return nil
 }
 
-func (repo *UserRepository) GetByID(ctx context.Context, id int64) (domain.User, error) {
+func (repo *UserRepository) GetByID(ctx context.Context, id int64) (*domain.User, error) {
 	var model UserModel
 	err := repo.db.WithContext(ctx).Where("id = ?", id).First(&model).Error
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return domain.User{}, err
+			return nil, err
 		}
 		//db error
-		return domain.User{}, err
+		return nil, err
 	}
-	return domain.User{
+	return &domain.User{
 		Id:       model.Id,
 		Email:    model.Email,
 		Password: model.Password,
@@ -76,18 +76,18 @@ func (repo *UserRepository) GetByID(ctx context.Context, id int64) (domain.User,
 	}, nil
 }
 
-func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (domain.User, error) {
+func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
 	var model UserModel
 	err := repo.db.WithContext(ctx).Where("email = ?", email).First(&model).Error
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return domain.User{}, err
+			return nil, err
 		}
 		//db error
-		return domain.User{}, err
+		return nil, err
 	}
-	return domain.User{
+	return &domain.User{
 		Id:       model.Id,
 		Email:    model.Email,
 		Password: model.Password,

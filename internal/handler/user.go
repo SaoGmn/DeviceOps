@@ -19,14 +19,6 @@ func NewUserHandler(svc *service.UserService) *UserHandler {
 func (h *UserHandler) RegisterRoutes(server *gin.Engine) {
 	uv := server.Group("/api/v1")
 	ug := uv.Group("/users")
-	ug.POST("", h.signup)
-}
-
-func (h *UserHandler) signup(ctx *gin.Context) {
-
-}
-func (h *UserHandler) login(ctx *gin.Context) {
-
 }
 func (h *UserHandler) profile(ctx *gin.Context) {
 

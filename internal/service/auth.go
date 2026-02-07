@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/SaoGmn/deviceops/internal/domain"
 	"github.com/SaoGmn/deviceops/internal/logger"
 	"github.com/SaoGmn/deviceops/internal/repository"
+	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -17,10 +20,9 @@ var (
 )
 
 type UserRepository interface {
-	Create(ctx context.Context, user *domain.User) error
+	Create(ctx context.Context, u *domain.User) error
 	GetByID(ctx context.Context, id int64) (*domain.User, error)
 	GetByEmail(ctx context.Context, email string) (*domain.User, error)
-	ExistsByEmail(ctx context.Context, email string) (bool, error)
 }
 
 type AuthService struct {
@@ -31,11 +33,6 @@ func NewAuthService(repo UserRepository) *AuthService {
 	return &AuthService{
 		repo: repo,
 	}
-}
-
-type RegisterCommand struct {
-	Email    string
-	Password string
 }
 
 func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error {
@@ -74,4 +71,52 @@ func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error
 		return err
 	}
 	return nil
+}
+
+func (svc *AuthService) Login(ctx context.Context, email string, password string) (LoginResult, error) {
+	log := logger.GetLoggerFromContext(ctx)
+	u, err := svc.repo.GetByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			log.Debug("user not found",
+				zap.String("email", email))
+			return LoginResult{}, ErrInvalidUserOrPassword
+		}
+		log.Error("get user by email failed",
+			zap.Error(err))
+		return LoginResult{}, err
+	}
+	//检验密码
+	err = bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password))
+	if err != nil {
+		log.Debug("password validation failed")
+		return LoginResult{}, ErrInvalidUserOrPassword
+	}
+
+	//生成token
+	tokenClaims := TokenClaims{
+		Uid: u.Id,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS512, tokenClaims)
+	tokenStr, err := token.SignedString([]byte("my-secret-key"))
+	if err != nil {
+		log.Error("token generate failed", zap.Error(err))
+		return LoginResult{}, err
+	}
+
+	result := LoginResult{
+		UserID:   u.Id,
+		TokenStr: tokenStr,
+	}
+	log.Debug("login success")
+	return result, nil
+}
+
+type TokenClaims struct {
+	jwt.RegisteredClaims
+	Uid int64
 }
