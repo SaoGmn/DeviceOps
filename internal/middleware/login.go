@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SaoGmn/deviceops/internal/handler"
 	"github.com/SaoGmn/deviceops/internal/logger"
+	"github.com/SaoGmn/deviceops/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
@@ -50,7 +50,7 @@ func (l *LoginMiddlewareBuilder) Build() gin.HandlerFunc {
 			return
 		}
 		tokenStr := segs[1]
-		claims := &handler.TokenClaims{}
+		claims := &service.TokenClaims{}
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(token *jwt.Token) (any, error) {
 			return []byte("my-secret-key"), nil
 		})

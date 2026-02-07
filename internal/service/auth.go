@@ -37,7 +37,7 @@ func NewAuthService(repo UserRepository) *AuthService {
 
 func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error {
 	log := logger.GetLoggerFromContext(ctx)
-	log.Info("registration started")
+	log.Debug("registration started")
 	//先查email是否存在
 	_, err := svc.repo.GetByEmail(ctx, cmd.Email)
 	//Email已存在
@@ -54,7 +54,7 @@ func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error
 	//加密
 	hash, err := bcrypt.GenerateFromPassword([]byte(cmd.Password), bcrypt.DefaultCost)
 	if err != nil {
-		log.Error("密码加密失败")
+		log.Error("password encrypt failed")
 		return err
 	}
 	cmd.Password = string(hash)
@@ -70,6 +70,7 @@ func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error
 		}
 		return err
 	}
+	log.Debug("registration success")
 	return nil
 }
 

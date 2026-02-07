@@ -76,7 +76,8 @@ func (h *AuthHandler) Register(ctx *gin.Context) {
 			return
 		}
 	}
-	ctx.String(http.StatusOK, "注册成功")
+	ctx.JSON(http.StatusOK, gin.H{"message": "register success"})
+	return
 }
 
 func (h *AuthHandler) Login(ctx *gin.Context) {

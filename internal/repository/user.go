@@ -82,7 +82,7 @@ func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (*doma
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
+			return nil, ErrUserNotFound
 		}
 		//db error
 		return nil, err
