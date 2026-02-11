@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DeviceOps API Console</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>DeviceOps API Console</h1>
+        <p class="muted">Minimal Node.js frontend for API testing</p>
+      </header>
+
+      <section class="card">
+        <h2>Base Config</h2>
+        <label>Base URL</label>
+        <input id="baseUrl" value="http://localhost:8080" />
+      </section>
+
+      <section class="grid">
+        <div class="card">
+          <h2>Register</h2>
+          <label>Email</label>
+          <input id="regEmail" placeholder="you@example.com" />
+          <label>Password</label>
+          <input id="regPassword" type="password" placeholder="P@ssw0rd!" />
+          <button id="btnRegister">Register</button>
+        </div>
+
+        <div class="card">
+          <h2>Login</h2>
+          <label>Email</label>
+          <input id="loginEmail" placeholder="you@example.com" />
+          <label>Password</label>
+          <input id="loginPassword" type="password" placeholder="P@ssw0rd!" />
+          <button id="btnLogin" class="primary">Login</button>
+          <div class="status" id="tokenStatus">access_token: (empty)</div>
+        </div>
+
+        <div class="card">
+          <h2>Refresh</h2>
+          <button id="btnRefresh" class="primary">Refresh Token</button>
+          <p class="muted">Cookie is sent automatically (credentials: include)</p>
+        </div>
+
+        <div class="card">
+          <h2>Protected</h2>
+          <label>Path</label>
+          <input id="protectedPath" value="/api/v1/profile" />
+          <button id="btnProtected">Call Protected</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Raw Request</h2>
+        <label>Method</label>
+        <select id="rawMethod">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>PATCH</option>
+          <option>DELETE</option>
+        </select>
+        <label>Path</label>
+        <input id="rawPath" value="/api/v1/auth/login" />
+        <label>JSON Body</label>
+        <textarea id="rawBody" rows="6">{}</textarea>
+        <button id="btnRaw">Send</button>
+      </section>
+
+      <section class="card">
+        <h2>Response Log</h2>
+        <textarea id="log" rows="12" readonly></textarea>
+      </section>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

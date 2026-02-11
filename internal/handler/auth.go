@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/SaoGmn/deviceops/internal/infra/token"
 	"github.com/SaoGmn/deviceops/internal/service"
 	regexp "github.com/dlclark/regexp2"
 	"github.com/gin-gonic/gin"
@@ -32,6 +33,11 @@ func (h *AuthHandler) RegisterRoutes(server *gin.Engine) {
 	auth := apiVersion.Group("/auth")
 	auth.POST("/register", h.Register)
 	auth.POST("/login", h.Login)
+	auth.POST("/refresh", h.Refresh)
+	server.GET("/test", func(context *gin.Context) {
+		context.String(http.StatusOK, "hello")
+		return
+	})
 }
 
 func (h *AuthHandler) Register(ctx *gin.Context) {
@@ -42,27 +48,37 @@ func (h *AuthHandler) Register(ctx *gin.Context) {
 	var req RegisterReq
 	err := ctx.Bind(&req)
 	if err != nil {
-		ctx.Status(http.StatusInternalServerError)
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
 		return
 	}
 	//检查邮箱格式
 	ok, err := h.emailExp.MatchString(req.Email)
 	if err != nil {
-		ctx.Status(http.StatusInternalServerError)
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
 		return
 	}
 	if !ok {
-		ctx.String(http.StatusBadRequest, "非法邮箱")
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid email",
+		})
 		return
 	}
 	//检查密码格式
 	ok, err = h.passwordExp.MatchString(req.Password)
 	if err != nil {
-		ctx.Status(http.StatusInternalServerError)
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
 		return
 	}
 	if !ok {
-		ctx.String(http.StatusBadRequest, "密码必须包含数字，特殊字符，不少于8位")
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"message": "password must include a digit and a special character, at least 8 chars",
+		})
 		return
 	}
 	//调用service层服务
@@ -72,7 +88,9 @@ func (h *AuthHandler) Register(ctx *gin.Context) {
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrEmailAlreadyExists) {
-			ctx.String(http.StatusConflict, "邮箱已被注册")
+			ctx.JSON(http.StatusConflict, gin.H{
+				"message": "email already registered",
+			})
 			return
 		}
 	}
@@ -89,7 +107,7 @@ func (h *AuthHandler) Login(ctx *gin.Context) {
 	err := ctx.ShouldBindJSON(&req)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "invalid request body",
+			"message": "invalid request body",
 		})
 		return
 	}
@@ -97,7 +115,7 @@ func (h *AuthHandler) Login(ctx *gin.Context) {
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidUserOrPassword) {
 			ctx.JSON(http.StatusUnauthorized, gin.H{
-				"error": "invalid email or password",
+				"message": "invalid email or password",
 			})
 			return
 		}
@@ -108,9 +126,45 @@ func (h *AuthHandler) Login(ctx *gin.Context) {
 	}
 
 	//写响应
-	ctx.Header("x-jwt-token", loginRes.TokenStr)
+	ctx.SetCookie("refresh_token", loginRes.RefreshTokenStr, 7*24*3600, "/api/v1/auth", "", true, true)
 	ctx.JSON(http.StatusOK, gin.H{
-		"message": "login success",
+		"message":      "login success",
+		"access_token": loginRes.AccessTokenStr,
+	})
+	return
+}
+
+func (h *AuthHandler) Refresh(ctx *gin.Context) {
+	refreshToken, err := ctx.Cookie("refresh_token")
+	if err != nil {
+		if errors.Is(err, http.ErrNoCookie) {
+			ctx.JSON(http.StatusUnauthorized, gin.H{
+				"message": "invalid refresh token",
+			})
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+		return
+	}
+	refreshTokenHash := token.HashToken(refreshToken)
+	accessToken, err := h.svc.Refresh(ctx, refreshTokenHash)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidRefreshToken) {
+			ctx.JSON(http.StatusUnauthorized, gin.H{
+				"message": "invalid refresh token",
+			})
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{
+		"message":      "refresh success",
+		"access_token": accessToken,
 	})
 	return
 }

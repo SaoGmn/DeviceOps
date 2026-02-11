@@ -1,0 +1,89 @@
+:root {
+  --bg: #f4f1ea;
+  --ink: #1b1b1b;
+  --muted: #6b6b6b;
+  --card: #ffffff;
+  --border: #e4e0d7;
+  --primary: #1b6ca8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Courier New", Courier, monospace;
+  background: radial-gradient(1200px 800px at 20% 0%, #f9efe3, var(--bg));
+  color: var(--ink);
+}
+
+.wrap {
+  max-width: 960px;
+  margin: 40px auto;
+  padding: 0 20px 60px;
+}
+
+header h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+  margin-top: 16px;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  margin: 8px 0 4px;
+  color: var(--muted);
+}
+
+input, textarea, select, button {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+input, textarea, select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #333;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--primary);
+}
+
+.status {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}

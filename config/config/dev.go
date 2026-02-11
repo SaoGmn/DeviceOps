@@ -4,7 +4,7 @@ package config
 
 var Config = config{
 	DB: DBConfig{
-		DSN: "root:root@tcp(172.21.32.1:30000)/deviceOps?parseTime=true&loc=Local",
+		DSN: "root:root@tcp(172.21.32.1:3306)/deviceOps?parseTime=true&loc=Local",
 	},
 	Redis: RedisConfig{
 		Addr: "172.21.32.1:30001",

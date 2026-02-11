@@ -6,9 +6,10 @@ import (
 	"time"
 
 	"github.com/SaoGmn/deviceops/internal/domain"
-	"github.com/SaoGmn/deviceops/internal/logger"
+	jwtinfra "github.com/SaoGmn/deviceops/internal/infra/jwt"
+	"github.com/SaoGmn/deviceops/internal/infra/logger"
+	"github.com/SaoGmn/deviceops/internal/infra/token"
 	"github.com/SaoGmn/deviceops/internal/repository"
-	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -17,21 +18,20 @@ var (
 	ErrEmailAlreadyExists    = errors.New("email already exists")
 	ErrInvalidUserOrPassword = errors.New("invalid email or password")
 	ErrUserNotFound          = errors.New("user not found")
+	ErrInvalidRefreshToken   = errors.New("invalid refresh token")
 )
 
-type UserRepository interface {
-	Create(ctx context.Context, u *domain.User) error
-	GetByID(ctx context.Context, id int64) (*domain.User, error)
-	GetByEmail(ctx context.Context, email string) (*domain.User, error)
-}
-
 type AuthService struct {
-	repo UserRepository
+	repo              domain.UserRepository
+	jwt               *jwtinfra.JWTManager
+	refreshTokenStore domain.RefreshTokenStore
 }
 
-func NewAuthService(repo UserRepository) *AuthService {
+func NewAuthService(repo domain.UserRepository, jwt *jwtinfra.JWTManager, store domain.RefreshTokenStore) *AuthService {
 	return &AuthService{
-		repo: repo,
+		repo:              repo,
+		jwt:               jwt,
+		refreshTokenStore: store,
 	}
 }
 
@@ -94,30 +94,48 @@ func (svc *AuthService) Login(ctx context.Context, email string, password string
 		return LoginResult{}, ErrInvalidUserOrPassword
 	}
 
-	//生成token
-	tokenClaims := TokenClaims{
-		Uid: u.Id,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-		},
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS512, tokenClaims)
-	tokenStr, err := token.SignedString([]byte("my-secret-key"))
+	//生成access token
+	accessTokenStr, err := svc.jwt.NewAccessToken(u.Id)
 	if err != nil {
-		log.Error("token generate failed", zap.Error(err))
+		log.Error("access token generate failed", zap.Error(err))
 		return LoginResult{}, err
 	}
 
+	//生成refresh token
+	refreshToken, err := token.NewRefreshToken(7 * 24 * time.Hour)
+	if err != nil {
+		log.Error("refresh token generate failed", zap.Error(err))
+		return LoginResult{}, err
+	}
+
+	err = svc.refreshTokenStore.Save(ctx, refreshToken.Hash, u.Id, 24*time.Hour)
+	if err != nil {
+		log.Error("refresh token save failed", zap.Error(err))
+	}
 	result := LoginResult{
-		UserID:   u.Id,
-		TokenStr: tokenStr,
+		UserID:          u.Id,
+		AccessTokenStr:  accessTokenStr,
+		RefreshTokenStr: refreshToken.Plain,
 	}
 	log.Debug("login success")
 	return result, nil
 }
 
-type TokenClaims struct {
-	jwt.RegisteredClaims
-	Uid int64
+func (svc *AuthService) Refresh(ctx context.Context, tokenHash string) (string, error) {
+	log := logger.GetLoggerFromContext(ctx)
+	log.Debug("refresh started")
+	uid, err := svc.refreshTokenStore.GetUserIDByToken(ctx, tokenHash)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			log.Warn("invalid refresh token", zap.Error(err))
+			return "", ErrInvalidRefreshToken
+		}
+		return "", err
+	}
+	accessToken, err := svc.jwt.NewAccessToken(uid)
+	if err != nil {
+		return "", err
+	}
+	log.Debug("refresh completed")
+	return accessToken, nil
 }

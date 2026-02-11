@@ -62,7 +62,7 @@ func (repo *UserRepository) GetByID(ctx context.Context, id int64) (*domain.User
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
+			return nil, ErrUserNotFound
 		}
 		//db error
 		return nil, err

@@ -1,51 +1,67 @@
 package main
 
 import (
-	"github.com/SaoGmn/deviceops/config/config"
+	"strings"
+	"time"
+
 	"github.com/SaoGmn/deviceops/internal/handler"
-	"github.com/SaoGmn/deviceops/internal/logger"
+	jwtinfra "github.com/SaoGmn/deviceops/internal/infra/jwt"
+	"github.com/SaoGmn/deviceops/internal/infra/logger"
+	"github.com/SaoGmn/deviceops/internal/infra/mysql"
+	redissotre "github.com/SaoGmn/deviceops/internal/infra/redis"
 	"github.com/SaoGmn/deviceops/internal/middleware"
 	"github.com/SaoGmn/deviceops/internal/repository"
 	"github.com/SaoGmn/deviceops/internal/service"
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	"gorm.io/driver/mysql"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
 func main() {
 	logger.Init(true)
-	db := initDB()
-	server := initWebServer(db)
 	defer logger.L.Sync()
+	db := mysql.NewClient()
+	err := db.AutoMigrate(&repository.UserModel{})
+	if err != nil {
+		panic(err)
+	}
+	rdb := redissotre.NewClient()
+	server := initWebServer(db, rdb)
 	server.Run(":8080")
 }
 
-func initWebServer(db *gorm.DB) *gin.Engine {
+func initWebServer(db *gorm.DB, rdb redis.Cmdable) *gin.Engine {
 	server := gin.Default()
 	//启动各种中间件
+	server.Use(cors.New(cors.Config{
+		//AllowMethods:     []string{"PUT", "PATCH"},
+		AllowHeaders:     []string{"Content-Type", "Authorization"},
+		AllowCredentials: true,
+		AllowOriginFunc: func(origin string) bool {
+			if strings.HasPrefix(origin, "http://localhost") {
+				return true
+			}
+			return false
+		},
+		MaxAge: 12 * time.Hour,
+	}))
 	//jwt鉴权
-	server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/api/v1/auth/register", "/api/v1/auth/login").Build())
-
-	ah := initAuth(db)
+	server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths(
+		"/api/v1/auth/register",
+		"/api/v1/auth/login",
+		"/api/v1/auth/refresh",
+	).Build())
+	ah := initAuth(db, rdb)
 	ah.RegisterRoutes(server)
 	return server
 }
 
-func initDB() *gorm.DB {
-	db, err := gorm.Open(mysql.Open(config.Config.DB.DSN))
-	if err != nil {
-		panic(err)
-	}
-	err = db.AutoMigrate(&repository.UserModel{})
-	if err != nil {
-		panic(err)
-	}
-	return db
-}
-
-func initAuth(db *gorm.DB) *handler.AuthHandler {
+func initAuth(db *gorm.DB, rdb redis.Cmdable) *handler.AuthHandler {
 	repo := repository.NewUserRepository(db)
-	svc := service.NewAuthService(repo)
+	jwt := jwtinfra.NewJWTManager("my-secret-key")
+	tokenStore := repository.NewRedisRefreshTokenStore(rdb)
+	svc := service.NewAuthService(repo, jwt, tokenStore)
 	h := handler.NewAuthHandler(svc)
 	return h
 }

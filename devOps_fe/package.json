@@ -1,0 +1,9 @@
+{
+  "name": "deviceops-fe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal Node.js frontend to test DeviceOps APIs",
+  "scripts": {
+    "dev": "node server.js"
+  }
+}

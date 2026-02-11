@@ -6,6 +6,7 @@ type RegisterCommand struct {
 }
 
 type LoginResult struct {
-	UserID   int64
-	TokenStr string
+	UserID          int64
+	AccessTokenStr  string
+	RefreshTokenStr string
 }
