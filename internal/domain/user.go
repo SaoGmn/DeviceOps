@@ -6,8 +6,8 @@ import (
 )
 
 type User struct {
-	Id       int64
-	Email    string
+	Id       int64  `gorm:"primaryKey,autoIncrement"`
+	Email    string `gorm:"unique"`
 	Password string
 	CTime    time.Time
 	UTime    time.Time

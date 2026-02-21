@@ -1,0 +1,12 @@
+.idea/
+.vscode/
+.DS_Store
+
+devOps_fe/node_modules/
+devOps_fe/.cache/
+devOps_fe/dist/
+
+*.log
+*.tmp
+*.swp
+

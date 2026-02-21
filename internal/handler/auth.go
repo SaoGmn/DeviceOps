@@ -31,9 +31,13 @@ func NewAuthHandler(svc *service.AuthService) *AuthHandler {
 func (h *AuthHandler) RegisterRoutes(server *gin.Engine) {
 	apiVersion := server.Group("/api/v1")
 	auth := apiVersion.Group("/auth")
+	// 用户注册：创建新账号并完成基础校验
 	auth.POST("/register", h.Register)
+	// 用户登录：校验账号密码并签发访问令牌/刷新令牌
 	auth.POST("/login", h.Login)
+	// 令牌续期：使用 refresh_token 换取新的 access_token
 	auth.POST("/refresh", h.Refresh)
+	// 健康检查：用于快速验证服务是否可达
 	server.GET("/test", func(context *gin.Context) {
 		context.String(http.StatusOK, "hello")
 		return

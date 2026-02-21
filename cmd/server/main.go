@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SaoGmn/deviceops/internal/domain"
 	"github.com/SaoGmn/deviceops/internal/handler"
 	jwtinfra "github.com/SaoGmn/deviceops/internal/infra/jwt"
 	"github.com/SaoGmn/deviceops/internal/infra/logger"
@@ -22,7 +23,7 @@ func main() {
 	logger.Init(true)
 	defer logger.L.Sync()
 	db := mysql.NewClient()
-	err := db.AutoMigrate(&repository.UserModel{})
+	err := db.AutoMigrate(&domain.User{}, &domain.Project{}, &domain.ProjectMember{})
 	if err != nil {
 		panic(err)
 	}
@@ -54,6 +55,8 @@ func initWebServer(db *gorm.DB, rdb redis.Cmdable) *gin.Engine {
 	).Build())
 	ah := initAuth(db, rdb)
 	ah.RegisterRoutes(server)
+	ph := initProject(db)
+	ph.RegisterRoutes(server)
 	return server
 }
 
@@ -71,4 +74,13 @@ func initUser(db *gorm.DB) *handler.UserHandler {
 	svc := service.NewUserService(repo)
 	h := handler.NewUserHandler(svc)
 	return h
+}
+
+func initProject(db *gorm.DB) *handler.ProjectHandler {
+	projectRepo := repository.NewProjectRepository(db)
+	projectMemberRepo := repository.NewProjectMemberRepository(db)
+	userRepo := repository.NewUserRepository(db)
+	svc := service.NewProjectService(projectRepo, projectMemberRepo, userRepo)
+	rbac := middleware.NewProjectRBACMiddlewareBuilder(projectMemberRepo)
+	return handler.NewProjectHandler(svc, rbac)
 }
