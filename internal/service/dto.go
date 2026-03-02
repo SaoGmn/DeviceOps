@@ -10,3 +10,16 @@ type LoginResult struct {
 	AccessTokenStr  string
 	RefreshTokenStr string
 }
+
+type CreateDeviceCommand struct {
+	ProjectID   int64
+	Name        string
+	Description string
+}
+
+type UpdateDeviceCommand struct {
+	ProjectID   int64
+	DeviceID    int64
+	Name        *string
+	Description *string
+}

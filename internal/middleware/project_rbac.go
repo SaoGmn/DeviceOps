@@ -90,6 +90,10 @@ var minRoleByAction = map[domain.Action]domain.Role{
 	domain.ActionProjectMemberAdd:    domain.RoleAdmin,
 	domain.ActionProjectMemberRemove: domain.RoleAdmin,
 	domain.ActionProjectMemberUpdate: domain.RoleOwner,
+	domain.ActionDeviceRead:          domain.RoleMember,
+	domain.ActionDeviceCreate:        domain.RoleAdmin,
+	domain.ActionDeviceUpdate:        domain.RoleAdmin,
+	domain.ActionDeviceDelete:        domain.RoleAdmin,
 }
 
 func roleRank(role domain.Role) int {

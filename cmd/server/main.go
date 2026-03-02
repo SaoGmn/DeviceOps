@@ -23,7 +23,7 @@ func main() {
 	logger.Init(true)
 	defer logger.L.Sync()
 	db := mysql.NewClient()
-	err := db.AutoMigrate(&domain.User{}, &domain.Project{}, &domain.ProjectMember{})
+	err := db.AutoMigrate(&domain.User{}, &domain.Project{}, &domain.ProjectMember{}, &domain.Device{})
 	if err != nil {
 		panic(err)
 	}
@@ -57,6 +57,8 @@ func initWebServer(db *gorm.DB, rdb redis.Cmdable) *gin.Engine {
 	ah.RegisterRoutes(server)
 	ph := initProject(db)
 	ph.RegisterRoutes(server)
+	dh := initDevice(db)
+	dh.RegisterRoutes(server)
 	return server
 }
 
@@ -83,4 +85,13 @@ func initProject(db *gorm.DB) *handler.ProjectHandler {
 	svc := service.NewProjectService(projectRepo, projectMemberRepo, userRepo)
 	rbac := middleware.NewProjectRBACMiddlewareBuilder(projectMemberRepo)
 	return handler.NewProjectHandler(svc, rbac)
+}
+
+func initDevice(db *gorm.DB) *handler.DeviceHandler {
+	projectRepo := repository.NewProjectRepository(db)
+	projectMemberRepo := repository.NewProjectMemberRepository(db)
+	deviceRepo := repository.NewDeviceRepository(db)
+	svc := service.NewDeviceService(projectRepo, deviceRepo)
+	rbac := middleware.NewProjectRBACMiddlewareBuilder(projectMemberRepo)
+	return handler.NewDeviceHandler(svc, rbac)
 }

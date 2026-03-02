@@ -20,6 +20,10 @@ const (
 	ActionProjectMemberAdd    Action = "project.member.add"
 	ActionProjectMemberRemove Action = "project.member.remove"
 	ActionProjectMemberUpdate Action = "project.member.update"
+	ActionDeviceRead          Action = "device.read"
+	ActionDeviceCreate        Action = "device.create"
+	ActionDeviceUpdate        Action = "device.update"
+	ActionDeviceDelete        Action = "device.delete"
 )
 
 type Project struct {

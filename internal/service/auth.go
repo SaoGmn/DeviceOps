@@ -62,6 +62,8 @@ func (svc *AuthService) Register(ctx context.Context, cmd RegisterCommand) error
 	err = svc.repo.Create(ctx, &domain.User{
 		Email:    cmd.Email,
 		Password: cmd.Password,
+		CTime:    time.Now(),
+		UTime:    time.Now(),
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrUserDuplicateEmail) {

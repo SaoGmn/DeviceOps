@@ -18,7 +18,7 @@ func (m *JWTManager) NewAccessToken(userID int64) (string, error) {
 	tokenClaims := TokenClaims{
 		Uid: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Second)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(30 * time.Minute)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}

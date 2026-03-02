@@ -3,7 +3,6 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/SaoGmn/deviceops/internal/domain"
 	"github.com/SaoGmn/deviceops/internal/middleware"
@@ -156,10 +155,6 @@ func (h *ProjectHandler) RemoveMember(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{
 		"message": "member removed",
 	})
-}
-
-func parseIDParam(ctx *gin.Context, name string) (int64, error) {
-	return strconv.ParseInt(ctx.Param(name), 10, 64)
 }
 
 func getUserID(ctx *gin.Context) (int64, bool) {
