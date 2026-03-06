@@ -14,23 +14,25 @@ var (
 )
 
 type DeviceRepository struct {
-	db *gorm.DB
+	*BaseRepository
 }
 
-func NewDeviceRepository(db *gorm.DB) *DeviceRepository {
-	return &DeviceRepository{db: db}
+func NewDeviceRepository(base *BaseRepository) *DeviceRepository {
+	return &DeviceRepository{
+		BaseRepository: base,
+	}
 }
 
 func (repo *DeviceRepository) Create(ctx context.Context, d *domain.Device) error {
 	now := time.Now()
 	d.CTime = now
 	d.UTime = now
-	return repo.db.WithContext(ctx).Create(d).Error
+	return repo.GetDB(ctx).Create(d).Error
 }
 
 func (repo *DeviceRepository) GetByID(ctx context.Context, id int64) (*domain.Device, error) {
 	var d domain.Device
-	err := repo.db.WithContext(ctx).Where("id = ?", id).First(&d).Error
+	err := repo.GetDB(ctx).Where("id = ?", id).First(&d).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrDeviceNotFound
@@ -42,7 +44,7 @@ func (repo *DeviceRepository) GetByID(ctx context.Context, id int64) (*domain.De
 
 func (repo *DeviceRepository) ListByProjectID(ctx context.Context, projectID int64, offset, limit int) ([]domain.Device, error) {
 	var devices []domain.Device
-	err := repo.db.WithContext(ctx).
+	err := repo.GetDB(ctx).
 		Where("project_id = ?", projectID).
 		Offset(offset).
 		Limit(limit).
@@ -55,7 +57,7 @@ func (repo *DeviceRepository) ListByProjectID(ctx context.Context, projectID int
 
 func (repo *DeviceRepository) Update(ctx context.Context, d *domain.Device) error {
 	d.UTime = time.Now()
-	res := repo.db.WithContext(ctx).Model(&domain.Device{}).Where("id = ?", d.Id).Updates(d)
+	res := repo.GetDB(ctx).Model(&domain.Device{}).Where("id = ?", d.Id).Updates(d)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -66,7 +68,7 @@ func (repo *DeviceRepository) Update(ctx context.Context, d *domain.Device) erro
 }
 
 func (repo *DeviceRepository) Delete(ctx context.Context, id int64) error {
-	res := repo.db.WithContext(ctx).Where("id = ?", id).Delete(&domain.Device{})
+	res := repo.GetDB(ctx).Where("id = ?", id).Delete(&domain.Device{})
 	if res.Error != nil {
 		return res.Error
 	}

@@ -19,9 +19,18 @@ import (
 	"gorm.io/gorm"
 )
 
+type AppDependencies struct {
+	BaseRepo       *repository.BaseRepository
+	ProjectRepo     *repository.ProjectRepository
+	ProjectMemberRepo *repository.ProjectMemberRepository
+	UserRepo        *repository.UserRepository
+	DeviceRepo      *repository.DeviceRepository
+}
+
 func main() {
 	logger.Init(true)
 	defer logger.L.Sync()
+
 	db := mysql.NewClient()
 	err := db.AutoMigrate(&domain.User{}, &domain.Project{}, &domain.ProjectMember{}, &domain.Device{})
 	if err != nil {
@@ -33,10 +42,20 @@ func main() {
 }
 
 func initWebServer(db *gorm.DB, rdb redis.Cmdable) *gin.Engine {
+	baseRepo := repository.NewBaseRepository(db)
+
+	deps := &AppDependencies{
+		BaseRepo:       &baseRepo,
+		ProjectRepo:     repository.NewProjectRepository(&baseRepo),
+		ProjectMemberRepo: repository.NewProjectMemberRepository(&baseRepo),
+		UserRepo:        repository.NewUserRepository(&baseRepo),
+		DeviceRepo:      repository.NewDeviceRepository(&baseRepo),
+	}
+
 	server := gin.Default()
-	//启动各种中间件
+
+	// CORS中间件
 	server.Use(cors.New(cors.Config{
-		//AllowMethods:     []string{"PUT", "PATCH"},
 		AllowHeaders:     []string{"Content-Type", "Authorization"},
 		AllowCredentials: true,
 		AllowOriginFunc: func(origin string) bool {
@@ -47,51 +66,37 @@ func initWebServer(db *gorm.DB, rdb redis.Cmdable) *gin.Engine {
 		},
 		MaxAge: 12 * time.Hour,
 	}))
-	//jwt鉴权
+
+	// JWT鉴权中间件
 	server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths(
 		"/api/v1/auth/register",
 		"/api/v1/auth/login",
 		"/api/v1/auth/refresh",
 	).Build())
-	ah := initAuth(db, rdb)
-	ah.RegisterRoutes(server)
-	ph := initProject(db)
-	ph.RegisterRoutes(server)
-	dh := initDevice(db)
-	dh.RegisterRoutes(server)
+
+	// 注册路由
+	initAuth(deps, rdb).RegisterRoutes(server)
+	initProject(deps).RegisterRoutes(server)
+	initDevice(deps).RegisterRoutes(server)
+
 	return server
 }
 
-func initAuth(db *gorm.DB, rdb redis.Cmdable) *handler.AuthHandler {
-	repo := repository.NewUserRepository(db)
+func initAuth(deps *AppDependencies, rdb redis.Cmdable) *handler.AuthHandler {
 	jwt := jwtinfra.NewJWTManager("my-secret-key")
 	tokenStore := repository.NewRedisRefreshTokenStore(rdb)
-	svc := service.NewAuthService(repo, jwt, tokenStore)
-	h := handler.NewAuthHandler(svc)
-	return h
+	svc := service.NewAuthService(deps.UserRepo, jwt, tokenStore)
+	return handler.NewAuthHandler(svc)
 }
 
-func initUser(db *gorm.DB) *handler.UserHandler {
-	repo := repository.NewUserRepository(db)
-	svc := service.NewUserService(repo)
-	h := handler.NewUserHandler(svc)
-	return h
-}
-
-func initProject(db *gorm.DB) *handler.ProjectHandler {
-	projectRepo := repository.NewProjectRepository(db)
-	projectMemberRepo := repository.NewProjectMemberRepository(db)
-	userRepo := repository.NewUserRepository(db)
-	svc := service.NewProjectService(projectRepo, projectMemberRepo, userRepo)
-	rbac := middleware.NewProjectRBACMiddlewareBuilder(projectMemberRepo)
+func initProject(deps *AppDependencies) *handler.ProjectHandler {
+	svc := service.NewProjectService(deps.ProjectRepo, deps.ProjectMemberRepo, deps.UserRepo)
+	rbac := middleware.NewProjectRBACMiddlewareBuilder(deps.ProjectMemberRepo)
 	return handler.NewProjectHandler(svc, rbac)
 }
 
-func initDevice(db *gorm.DB) *handler.DeviceHandler {
-	projectRepo := repository.NewProjectRepository(db)
-	projectMemberRepo := repository.NewProjectMemberRepository(db)
-	deviceRepo := repository.NewDeviceRepository(db)
-	svc := service.NewDeviceService(projectRepo, deviceRepo)
-	rbac := middleware.NewProjectRBACMiddlewareBuilder(projectMemberRepo)
+func initDevice(deps *AppDependencies) *handler.DeviceHandler {
+	svc := service.NewDeviceService(deps.ProjectRepo, deps.DeviceRepo)
+	rbac := middleware.NewProjectRBACMiddlewareBuilder(deps.ProjectMemberRepo)
 	return handler.NewDeviceHandler(svc, rbac)
 }

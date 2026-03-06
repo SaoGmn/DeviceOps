@@ -11,18 +11,29 @@ import (
 )
 
 type mockProjectRepo struct {
-	getByID func(ctx context.Context, id int64) (*domain.Project, error)
+	getByID     func(ctx context.Context, id int64) (*domain.Project, error)
+	create      func(ctx context.Context, p *domain.Project) error
+	listByUser  func(ctx context.Context, userID int64) ([]domain.Project, error)
 }
 
 func (m *mockProjectRepo) Create(ctx context.Context, p *domain.Project) error {
+	if m.create != nil {
+		return m.create(ctx, p)
+	}
 	return errors.New("not implemented")
 }
 
 func (m *mockProjectRepo) GetByID(ctx context.Context, id int64) (*domain.Project, error) {
-	return m.getByID(ctx, id)
+	if m.getByID != nil {
+		return m.getByID(ctx, id)
+	}
+	return nil, errors.New("not implemented")
 }
 
 func (m *mockProjectRepo) ListByUserID(ctx context.Context, userID int64) ([]domain.Project, error) {
+	if m.listByUser != nil {
+		return m.listByUser(ctx, userID)
+	}
 	return nil, errors.New("not implemented")
 }
 

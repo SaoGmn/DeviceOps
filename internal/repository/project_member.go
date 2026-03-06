@@ -16,16 +16,18 @@ var (
 )
 
 type ProjectMemberRepository struct {
-	db *gorm.DB
+	*BaseRepository
 }
 
-func NewProjectMemberRepository(db *gorm.DB) *ProjectMemberRepository {
-	return &ProjectMemberRepository{db: db}
+func NewProjectMemberRepository(base *BaseRepository) *ProjectMemberRepository {
+	return &ProjectMemberRepository{
+		BaseRepository: base,
+	}
 }
 
 func (repo *ProjectMemberRepository) Create(ctx context.Context, pm *domain.ProjectMember) error {
 	pm.CTime = time.Now()
-	err := repo.db.WithContext(ctx).Create(pm).Error
+	err := repo.GetDB(ctx).Create(pm).Error
 	var mysqlErr *mysql.MySQLError
 	if errors.As(err, &mysqlErr) {
 		const uniqueConflictsErrNo uint16 = 1062
@@ -39,7 +41,7 @@ func (repo *ProjectMemberRepository) Create(ctx context.Context, pm *domain.Proj
 
 func (repo *ProjectMemberRepository) GetRole(ctx context.Context, projectID, userID int64) (domain.Role, error) {
 	var pm domain.ProjectMember
-	err := repo.db.WithContext(ctx).
+	err := repo.GetDB(ctx).
 		Where("project_id = ? AND user_id = ?", projectID, userID).
 		First(&pm).Error
 	if err != nil {
@@ -52,7 +54,7 @@ func (repo *ProjectMemberRepository) GetRole(ctx context.Context, projectID, use
 }
 
 func (repo *ProjectMemberRepository) Delete(ctx context.Context, projectID, userID int64) error {
-	res := repo.db.WithContext(ctx).
+	res := repo.GetDB(ctx).
 		Where("project_id = ? AND user_id = ?", projectID, userID).
 		Delete(&domain.ProjectMember{})
 	if res.Error != nil {

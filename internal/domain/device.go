@@ -23,10 +23,10 @@ func IsValidDeviceStatus(status DeviceStatus) bool {
 }
 
 type Device struct {
-	Id          int64  `gorm:"primaryKey,autoIncrement"`
-	ProjectId   int64  `gorm:"not null;index"`
-	Name        string `gorm:"type:varchar(128);not null"`
-	Description string `gorm:"type:varchar(512)"`
+	Id          int64        `gorm:"primaryKey,autoIncrement"`
+	ProjectId   int64        `gorm:"not null;index"`
+	Name        string       `gorm:"type:varchar(128);not null"`
+	Description string       `gorm:"type:varchar(512)"`
 	Status      DeviceStatus `gorm:"type:varchar(32);not null;default:'unknown'"`
 	LastSeenAt  *time.Time
 	CTime       time.Time

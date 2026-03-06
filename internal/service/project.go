@@ -21,17 +21,20 @@ type ProjectService struct {
 	projectRepo       domain.ProjectRepository
 	projectMemberRepo domain.ProjectMemberRepository
 	userRepo          domain.UserRepository
+	tx                TransactionManager
 }
 
 func NewProjectService(
 	projectRepo domain.ProjectRepository,
 	projectMemberRepo domain.ProjectMemberRepository,
 	userRepo domain.UserRepository,
+	tx TransactionManager,
 ) *ProjectService {
 	return &ProjectService{
 		projectRepo:       projectRepo,
 		projectMemberRepo: projectMemberRepo,
 		userRepo:          userRepo,
+		tx:                tx,
 	}
 }
 
@@ -41,22 +44,27 @@ func (svc *ProjectService) CreateProject(ctx context.Context, name string, owner
 		Name:    name,
 		OwnerId: ownerID,
 	}
-	if err := svc.projectRepo.Create(ctx, p); err != nil {
-		log.Error("create project failed", zap.Error(err))
-		return nil, err
-	}
-
-	member := &domain.ProjectMember{
-		ProjectId: p.Id,
-		UserId:    ownerID,
-		Role:      domain.RoleOwner,
-	}
-	if err := svc.projectMemberRepo.Create(ctx, member); err != nil {
-		if errors.Is(err, repository.ErrProjectMemberDuplicate) {
-			log.Warn("project owner already exists", zap.Error(err), zap.Int64("project_id", p.Id))
-			return p, nil
+	err := svc.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+		if err := svc.projectRepo.Create(ctx, p); err != nil {
+			log.Error("create project failed", zap.Error(err))
+			return err
 		}
-		log.Error("create project owner failed", zap.Error(err), zap.Int64("project_id", p.Id))
+		member := &domain.ProjectMember{
+			ProjectId: p.Id,
+			UserId:    ownerID,
+			Role:      domain.RoleOwner,
+		}
+		if err := svc.projectMemberRepo.Create(ctx, member); err != nil {
+			if errors.Is(err, repository.ErrProjectMemberDuplicate) {
+				log.Warn("project owner already exists", zap.Error(err), zap.Int64("project_id", p.Id))
+				return nil
+			}
+			log.Error("create project owner failed", zap.Error(err), zap.Int64("project_id", p.Id))
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return p, nil

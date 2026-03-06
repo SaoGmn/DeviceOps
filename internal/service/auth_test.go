@@ -11,11 +11,15 @@ import (
 )
 
 type mockUserRepo struct {
+	getByID    func(ctx context.Context, id int64) (*domain.User, error)
 	getByEmail func(ctx context.Context, email string) (*domain.User, error)
 	create     func(ctx context.Context, u *domain.User) error
 }
 
 func (m *mockUserRepo) GetByID(ctx context.Context, id int64) (*domain.User, error) {
+	if m.getByID != nil {
+		return m.getByID(ctx, id)
+	}
 	return nil, errors.New("not implemented")
 }
 

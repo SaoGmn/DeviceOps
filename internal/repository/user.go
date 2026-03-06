@@ -15,17 +15,17 @@ var (
 )
 
 type UserRepository struct {
-	db *gorm.DB
+	*BaseRepository
 }
 
-func NewUserRepository(db *gorm.DB) *UserRepository {
+func NewUserRepository(base *BaseRepository) *UserRepository {
 	return &UserRepository{
-		db: db,
+		BaseRepository: base,
 	}
 }
 
 func (repo *UserRepository) Create(ctx context.Context, u *domain.User) error {
-	err := repo.db.WithContext(ctx).Create(u).Error
+	err := repo.GetDB(ctx).Create(u).Error
 	var mysqlErr *mysql.MySQLError
 	if errors.As(err, &mysqlErr) {
 		const uniqueConflictsErrNo uint16 = 1062
@@ -39,7 +39,7 @@ func (repo *UserRepository) Create(ctx context.Context, u *domain.User) error {
 
 func (repo *UserRepository) GetByID(ctx context.Context, id int64) (*domain.User, error) {
 	var model domain.User
-	err := repo.db.WithContext(ctx).Where("id = ?", id).First(&model).Error
+	err := repo.GetDB(ctx).Where("id = ?", id).First(&model).Error
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -53,7 +53,7 @@ func (repo *UserRepository) GetByID(ctx context.Context, id int64) (*domain.User
 
 func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
 	var model domain.User
-	err := repo.db.WithContext(ctx).Where("email = ?", email).First(&model).Error
+	err := repo.GetDB(ctx).Where("email = ?", email).First(&model).Error
 	if err != nil {
 		//user not found
 		if errors.Is(err, gorm.ErrRecordNotFound) {

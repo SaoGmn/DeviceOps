@@ -14,23 +14,25 @@ var (
 )
 
 type ProjectRepository struct {
-	db *gorm.DB
+	*BaseRepository
 }
 
-func NewProjectRepository(db *gorm.DB) *ProjectRepository {
-	return &ProjectRepository{db: db}
+func NewProjectRepository(base *BaseRepository) *ProjectRepository {
+	return &ProjectRepository{
+		BaseRepository: base,
+	}
 }
 
 func (repo *ProjectRepository) Create(ctx context.Context, p *domain.Project) error {
 	now := time.Now()
 	p.CTime = now
 	p.UTime = now
-	return repo.db.WithContext(ctx).Create(p).Error
+	return repo.GetDB(ctx).WithContext(ctx).Create(p).Error
 }
 
 func (repo *ProjectRepository) GetByID(ctx context.Context, id int64) (*domain.Project, error) {
 	var p domain.Project
-	err := repo.db.WithContext(ctx).Where("id = ?", id).First(&p).Error
+	err := repo.GetDB(ctx).WithContext(ctx).Where("id = ?", id).First(&p).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrProjectNotFound
@@ -42,7 +44,7 @@ func (repo *ProjectRepository) GetByID(ctx context.Context, id int64) (*domain.P
 
 func (repo *ProjectRepository) ListByUserID(ctx context.Context, userID int64) ([]domain.Project, error) {
 	var projects []domain.Project
-	err := repo.db.WithContext(ctx).
+	err := repo.GetDB(ctx).WithContext(ctx).
 		Table("projects").
 		Joins("JOIN project_members pm ON pm.project_id = projects.id").
 		Where("pm.user_id = ?", userID).
